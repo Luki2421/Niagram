@@ -242,6 +242,22 @@ public abstract class BaseNekoSettingsActivity extends BaseFragment {
         return row;
     }
 
+    public int getBaseGuid() {
+        return 10000;
+    }
+
+    public int getDrawable() {
+        return 0;
+    }
+
+    public String getTitle() {
+        return getActionBarTitle();
+    }
+
+    public HashMap<Integer, String> getRowMapReverse() {
+        return rowMapReverse;
+    }
+
     public void scrollToRow(String key, Runnable unknown) {
         if (rowMap.containsKey(key)) {
             listView.highlightRow(() -> {
@@ -250,14 +266,19 @@ public abstract class BaseNekoSettingsActivity extends BaseFragment {
                 layoutManager.scrollToPositionWithOffset(position, dp(60));
                 return position;
             });
-        } else {
+        } else if (unknown != null) {
             unknown.run();
         }
+    }
+
+    public void ensureSearchRowsPrepared() {
+        updateRows();
     }
 
     protected void updateRows() {
         rowCount = 0;
         rowMap.clear();
+        rowMapReverse.clear();
     }
 
     @Override
@@ -364,8 +385,7 @@ public abstract class BaseNekoSettingsActivity extends BaseFragment {
                     view = new TextDetailSettingsCell(mContext);
                     break;
                 case TYPE_INFO_PRIVACY:
-                    view = new TextInfoPrivacyCell(mContext, resourcesProvider);
-                    view.setBackground(Theme.getThemedDrawable(mContext, R.drawable.greydivider, getThemedColor(Theme.key_windowBackgroundGrayShadow)));
+                    view = new TextInfoPrivacyCell(mContext, 37, resourcesProvider);
                     break;
                 case TYPE_TEXT:
                     view = new TextCell(mContext, resourcesProvider);

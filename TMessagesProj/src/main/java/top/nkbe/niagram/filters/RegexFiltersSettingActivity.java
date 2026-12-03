@@ -49,6 +49,7 @@ public class RegexFiltersSettingActivity extends BaseNekoSettingsActivity {
     private int filtersOptionHeaderRow;
     private int regexFiltersEnableInChatsRow;
     private int ignoreBlockedRow;
+    private int hideForwardedFromBlockedRow;
     private int filtersOptionDividerRow;
     private int filtersHeaderRow;
     private int sharedFiltersPageRow;
@@ -63,12 +64,28 @@ public class RegexFiltersSettingActivity extends BaseNekoSettingsActivity {
     }
 
     @Override
-    protected void updateRows() {
+    public int getBaseGuid() {
+        return 18000;
+    }
+
+    @Override
+    public int getDrawable() {
+        return R.drawable.spy_mode_solar;
+    }
+
+    @Override
+    protected String getKey() {
+        return "filters";
+    }
+
+    @Override
+    public void updateRows() {
         super.updateRows();
 
         filtersOptionHeaderRow = -1;
         regexFiltersEnableInChatsRow = -1;
         ignoreBlockedRow = -1;
+        hideForwardedFromBlockedRow = -1;
         filtersOptionDividerRow = -1;
         filtersHeaderRow = -1;
         sharedFiltersPageRow = -1;
@@ -79,18 +96,19 @@ public class RegexFiltersSettingActivity extends BaseNekoSettingsActivity {
         chatFiltersEndRow = -1;
         addChatFilterBtnRow = -1;
 
-        filtersOptionHeaderRow = rowCount++;
-        regexFiltersEnableInChatsRow = rowCount++;
-        ignoreBlockedRow = rowCount++;
-        filtersOptionDividerRow = rowCount++;
+        filtersOptionHeaderRow = addRow();
+        regexFiltersEnableInChatsRow = addRow("RegexFiltersEnableInChats");
+        ignoreBlockedRow = addRow("IgnoreBlocked");
+        hideForwardedFromBlockedRow = addRow("HideForwardedFromBlocked");
+        filtersOptionDividerRow = addRow();
 
-        filtersHeaderRow = rowCount++;
-        sharedFiltersPageRow = rowCount++;
-        userFiltersPageRow = rowCount++;
-        dividerRow = rowCount++;
+        filtersHeaderRow = addRow();
+        sharedFiltersPageRow = addRow("RegexFiltersSharedHeader");
+        userFiltersPageRow = addRow("ShadowBan");
+        dividerRow = addRow();
         // Chat-specific filters section
-        chatFiltersHeaderRow = rowCount++;
-        addChatFilterBtnRow = rowCount++;
+        chatFiltersHeaderRow = addRow();
+        addChatFilterBtnRow = addRow("RegexFiltersAdd");
         var chatEntries = checkChatFilters(AyuFilter.getChatFilterEntries());
         chatFiltersStartRow = rowCount;
         rowCount += chatEntries.size();
@@ -382,6 +400,17 @@ public class RegexFiltersSettingActivity extends BaseNekoSettingsActivity {
             boolean enabled = !cell.isChecked();
             cell.setChecked(enabled);
             NyaConfig.ignoreBlocked.setConfigBool(enabled);
+            if (enabled) {
+                getMessagesController().getBlockedPeers(true);
+            }
+        } else if (position == hideForwardedFromBlockedRow) {
+            TextCheckCell cell = (TextCheckCell) view;
+            boolean enabled = !cell.isChecked();
+            cell.setChecked(enabled);
+            NyaConfig.hideForwardedFromBlocked.setConfigBool(enabled);
+            if (enabled) {
+                getMessagesController().getBlockedPeers(true);
+            }
         } else if (position == sharedFiltersPageRow) {
             presentFragment(new RegexSharedFiltersListActivity());
         } else if (position == userFiltersPageRow) {
@@ -479,7 +508,6 @@ public class RegexFiltersSettingActivity extends BaseNekoSettingsActivity {
         public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
             if (viewType == TYPE_ACCOUNT) {
                 FiltersChatCell chatCell = new FiltersChatCell(mContext);
-                chatCell.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
                 chatCell.setLayoutParams(new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
                 return new RecyclerListView.Holder(chatCell);
             }
@@ -490,7 +518,6 @@ public class RegexFiltersSettingActivity extends BaseNekoSettingsActivity {
         public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position, boolean payload) {
             switch (holder.getItemViewType()) {
                 case TYPE_SHADOW:
-                    holder.itemView.setBackground(Theme.getThemedDrawable(mContext, R.drawable.greydivider, Theme.key_windowBackgroundGrayShadow));
                     break;
                 case TYPE_CHECK:
                     TextCheckCell textCheckCell = (TextCheckCell) holder.itemView;
@@ -498,6 +525,8 @@ public class RegexFiltersSettingActivity extends BaseNekoSettingsActivity {
                         textCheckCell.setTextAndCheck(getString(R.string.RegexFiltersEnableInChats), NyaConfig.INSTANCE.getRegexFiltersEnableInChats().Bool(), true);
                     } else if (position == ignoreBlockedRow) {
                         textCheckCell.setTextAndCheck(getString(R.string.IgnoreBlocked), NyaConfig.ignoreBlocked.Bool(), true);
+                    } else if (position == hideForwardedFromBlockedRow) {
+                        textCheckCell.setTextAndCheck(getString(R.string.HideForwardedFromBlocked), NyaConfig.hideForwardedFromBlocked.Bool(), false);
                     }
                     break;
                 case TYPE_TEXT:

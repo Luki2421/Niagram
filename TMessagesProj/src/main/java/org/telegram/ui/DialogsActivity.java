@@ -3225,15 +3225,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         ActionBarMenu menu = actionBar.createMenu();
         menu.setTranslationX(-dp(5));
         searchItem = menu.addItem(0, R.drawable.outline_header_search).setIsSearchField(true, false);
+        searchItem.setOnClickListener(v -> openDialogsSearch());
+        /*
         searchItem.setOnClickListener(v -> {
-            showSearch(true, false, true);
-            fragmentSearchFieldWatcher.toggleSearch(true);
-            AndroidUtilities.runOnUIThread(() -> {
-                fragmentSearchField.editText.requestFocus();
-                AndroidUtilities.showKeyboard(fragmentSearchField.editText);
-            }, 100);
-
-            /*
             AnimatorSet animatorSet = new AnimatorSet();
             animatorSet.playTogether(ObjectAnimator.ofFloat(this, SCROLL_Y, hasStories ? -dp(DialogStoriesCell.HEIGHT_IN_DP) : 0));
             animatorSet.setInterpolator(CubicBezierInterpolator.DEFAULT);
@@ -3249,8 +3243,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 }
             });
             animatorSet.start();
-            */
         });
+        */
         if (initialDialogsType == DIALOGS_TYPE_ADD_USERS_TO || isArchive() && getDialogsArray(currentAccount, initialDialogsType, folderId, false).isEmpty()) {
             searchItem.setVisibility(View.GONE);
         }
@@ -5262,7 +5256,12 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         }
 
         if (filterTabsView != null) {
-            BlurredBackgroundDrawable filterTabsViewBackground = iBlur3FactoryLiquidGlass.create(filterTabsView, BlurredBackgroundProviderImpl.topPanel(resourceProvider));
+            BlurredBackgroundDrawable filterTabsViewBackground = iBlur3FactoryLiquidGlass.create(
+                filterTabsView,
+                NyaConfig.INSTANCE.getHideFolderTabsShadow().Bool()
+                    ? BlurredBackgroundProviderImpl.topPanelNoShadow(resourceProvider)
+                    : BlurredBackgroundProviderImpl.topPanel(resourceProvider)
+            );
             filterTabsViewBackground.setRadius(dp(18));
             filterTabsViewBackground.setPadding(dp(6.666f));
             filterTabsView.setPadding(0, dp(7), 0, dp(7));
@@ -13734,7 +13733,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     });
             if (!NyaConfig.INSTANCE.getHideDividers().Bool()) io.addGap();
         }
-            if (hideBottomNavigationBar) {
+            if (isSupportSearch() && NyaConfig.INSTANCE.getMoveDialogsSearchToMenu().Bool()) {
+                io.add(R.drawable.msg_search, getString(R.string.Search), this::openDialogsSearch);
+            }
+            if (hideBottomNavigationBar && NyaConfig.INSTANCE.getShowMenuMyProfile().Bool()) {
                 io.add(R.drawable.left_status_profile, getString(R.string.MyProfile), () -> {
                     Bundle args = new Bundle();
                     args.putLong("user_id", getUserConfig().getClientUserId());
@@ -13742,22 +13744,26 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     presentFragment(new ProfileActivity(args));
                 });
             }
-            io.add(R.drawable.outline_groups_24, getString(R.string.NewGroup), () -> {
-                Bundle args = new Bundle();
-                presentFragment(new GroupCreateActivity(args));
-            });
-            io.add(R.drawable.outline_channel_24, getString(R.string.NewChannel), () -> {
-                SharedPreferences channelPrefs = MessagesController.getGlobalMainSettings();
-                if (!BuildVars.DEBUG_VERSION && channelPrefs.getBoolean("channel_intro", false)) {
+            if (NyaConfig.INSTANCE.getShowMenuNewGroup().Bool()) {
+                io.add(R.drawable.outline_groups_24, getString(R.string.NewGroup), () -> {
                     Bundle args = new Bundle();
-                    args.putInt("step", 0);
-                    presentFragment(new ChannelCreateActivity(args));
-                } else {
-                    presentFragment(new ActionIntroActivity(ActionIntroActivity.ACTION_TYPE_CHANNEL_CREATE));
-                    channelPrefs.edit().putBoolean("channel_intro", true).apply();
-                }
-            });
-            if (hideBottomNavigationBar || MainTabsHelper.isContactsTabHidden()) {
+                    presentFragment(new GroupCreateActivity(args));
+                });
+            }
+            if (NyaConfig.INSTANCE.getShowMenuNewChannel().Bool()) {
+                io.add(R.drawable.outline_channel_24, getString(R.string.NewChannel), () -> {
+                    SharedPreferences channelPrefs = MessagesController.getGlobalMainSettings();
+                    if (!BuildVars.DEBUG_VERSION && channelPrefs.getBoolean("channel_intro", false)) {
+                        Bundle args = new Bundle();
+                        args.putInt("step", 0);
+                        presentFragment(new ChannelCreateActivity(args));
+                    } else {
+                        presentFragment(new ActionIntroActivity(ActionIntroActivity.ACTION_TYPE_CHANNEL_CREATE));
+                        channelPrefs.edit().putBoolean("channel_intro", true).apply();
+                    }
+                });
+            }
+            if ((hideBottomNavigationBar || MainTabsHelper.isContactsTabHidden()) && NyaConfig.INSTANCE.getShowMenuContacts().Bool()) {
                 io.add(R.drawable.msg_contacts, getString(R.string.Contacts), () -> {
                     Bundle args = new Bundle();
                     args.putBoolean("needPhonebook", true);
@@ -13765,22 +13771,24 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 });
             }
             io.addGapIf(hideBottomNavigationBar && !NyaConfig.INSTANCE.getHideDividers().Bool());
-            if (hideBottomNavigationBar) {
+            if (hideBottomNavigationBar && NyaConfig.INSTANCE.getShowMenuRecentChats().Bool()) {
                 BackButtonMenuRecent.addMenu(this, io, optionsItem);
             }
-            if (hideBottomNavigationBar && NyaConfig.INSTANCE.getHideArchive().Bool()) {
+            if (hideBottomNavigationBar && NyaConfig.INSTANCE.getHideArchive().Bool() && NyaConfig.INSTANCE.getShowMenuArchive().Bool()) {
                 io.add(R.drawable.msg_archive, getString(R.string.ArchivedChats), () -> {
                     Bundle args = new Bundle();
                     args.putInt("folderId", 1);
                     presentFragment(new DialogsActivity(args));
                 });
             }
-            io.add(R.drawable.outline_saved_24, getString(R.string.SavedMessages), () -> {
-                Bundle args = new Bundle();
-                args.putLong("user_id", UserConfig.getInstance(currentAccount).getClientUserId());
-                presentFragment(new ChatActivity(args));
-            });
-            if (hideBottomNavigationBar && NyaConfig.INSTANCE.getShowAddToBookmark().Bool()) {
+            if (NyaConfig.INSTANCE.getShowMenuSavedMessages().Bool()) {
+                io.add(R.drawable.outline_saved_24, getString(R.string.SavedMessages), () -> {
+                    Bundle args = new Bundle();
+                    args.putLong("user_id", UserConfig.getInstance(currentAccount).getClientUserId());
+                    presentFragment(new ChatActivity(args));
+                });
+            }
+            if (hideBottomNavigationBar && NyaConfig.INSTANCE.getShowAddToBookmark().Bool() && NyaConfig.INSTANCE.getShowMenuBookmarks().Bool()) {
                 io.add(R.drawable.msg_fave, getString(R.string.BookmarksManager), () -> presentFragment(new BookmarkManagerActivity()));
             }
             if (NyaConfig.showGhostInDrawer.Bool()) {
@@ -13830,11 +13838,11 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     }
                 }
             }
-            if (getUserConfig().showCallsTab || hideBottomNavigationBar) {
-            io.add(R.drawable.msg_settings_old, getString(R.string.Settings), () -> {
-                presentFragment(new SettingsActivity());
-            });
-        }
+            if ((getUserConfig().showCallsTab || hideBottomNavigationBar) && NyaConfig.INSTANCE.getShowMenuSettings().Bool()) {
+                io.add(R.drawable.msg_settings_old, getString(R.string.Settings), () -> {
+                    presentFragment(new SettingsActivity());
+                });
+            }
 
         if (!NyaConfig.INSTANCE.getHideMenuProxy().Bool() && proxyMenuSubItem != null) {
             ThemeBind.textColor(proxyMenuSubItem.subtextView, Theme.key_groupcreate_sectionText, getResourceProvider());
@@ -14191,8 +14199,23 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         FragmentFloatingButton.setAnimatedVisibility(speedItem, factor);
     }
 
+    private void openDialogsSearch() {
+        if (fragmentSearchField == null) {
+            return;
+        }
+        showSearch(true, false, true);
+        fragmentSearchFieldWatcher.toggleSearch(true);
+        AndroidUtilities.runOnUIThread(() -> {
+            if (fragmentSearchField != null) {
+                fragmentSearchField.editText.requestFocus();
+                AndroidUtilities.showKeyboard(fragmentSearchField.editText);
+            }
+        }, 100);
+    }
+
     private void checkUi_itemSearchVisibility() {
-        final float factor0 = isSupportSearch() ? 1 : 0;
+        final boolean movedToMenu = optionsItem != null && NyaConfig.INSTANCE.getMoveDialogsSearchToMenu().Bool();
+        final float factor0 = isSupportSearch() && !movedToMenu ? 1 : 0;
         final float factor1 = animatorSearchButtonVisible.getFloatValue();
         final float factor2 = 1f - getRightSlidingProgress();
         final float factor3 = 1f - animatorDoneButtonVisible.getFloatValue();

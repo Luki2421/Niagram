@@ -30,9 +30,11 @@ import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.LaunchActivity;
 
 import java.io.File;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.function.Function;
 
@@ -82,6 +84,10 @@ public final class SettingsBackupHelper {
         mainconfigBlacklist.add("appUpdateCheckTime");
         mainconfigBlacklist.add("appUpdate");
         mainconfigBlacklist.add("appUpdateBuild");
+        if (isCloud) {
+            mainconfigBlacklist.add("fons_size");
+            mainconfigBlacklist.add("iv_font_size");
+        }
 
         spToJSON("mainconfig", configJson, key -> !mainconfigBlacklist.contains(key));
         if (!isCloud) {
@@ -156,8 +162,12 @@ public final class SettingsBackupHelper {
         }
     }
 
-    @SuppressLint("ApplySharedPref")
     public static void importSettings(JsonObject configJson) throws JSONException {
+        importSettings(configJson, false);
+    }
+
+    @SuppressLint("ApplySharedPref")
+    public static void importSettings(JsonObject configJson, boolean isCloud) throws JSONException {
         Map<String, Integer> configTypes = new HashMap<>();
         try {
             configTypes.putAll(NyaConfig.INSTANCE.getConfigTypes());
@@ -176,12 +186,18 @@ public final class SettingsBackupHelper {
         };
 
         for (Map.Entry<String, JsonElement> element : configJson.entrySet()) {
+            if (element.getValue() == null || !element.getValue().isJsonObject()) {
+                continue;
+            }
             String spName = element.getKey();
             SharedPreferences preferences = ApplicationLoader.applicationContext.getSharedPreferences(spName, Activity.MODE_PRIVATE);
             SharedPreferences.Editor editor = preferences.edit();
-            for (Map.Entry<String, JsonElement> config : ((JsonObject) element.getValue()).entrySet()) {
+            for (Map.Entry<String, JsonElement> config : element.getValue().getAsJsonObject().entrySet()) {
                 String key = config.getKey();
                 if ("nkmrcfg".equals(spName) && isDeviceSpecificPushKey(key)) {
+                    continue;
+                }
+                if (isCloud && "mainconfig".equals(spName) && isCloudExcludedMainConfigKey(key)) {
                     continue;
                 }
                 if (config.getValue().isJsonArray()) {
@@ -296,7 +312,8 @@ public final class SettingsBackupHelper {
         builder.setPositiveButton(getString(R.string.ExportTheme), (dialog, which) -> {
             boolean includeApiKeys = checkBoxCell.isChecked();
             try {
-                File cacheFile = new File(AndroidUtilities.getCacheDir(), new Date() + ".nekox-settings.json");
+                String timestamp = new SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.US).format(new Date());
+                File cacheFile = new File(AndroidUtilities.getCacheDir(), "niagram-settings-" + timestamp + ".nekox-settings.json");
                 FileUtil.writeUtf8String(SettingsBackupHelper.backupSettingsJson(false, 4, includeApiKeys), cacheFile);
                 ShareUtil.shareFile(context, cacheFile);
             } catch (Exception e) {
@@ -312,5 +329,9 @@ public final class SettingsBackupHelper {
                 || key.equals(NyaConfig.INSTANCE.getPushServiceTypeUnifiedWebPushPrivateKey().getKey())
                 || key.equals(NyaConfig.INSTANCE.getPushServiceTypeUnifiedWebPushPublicKey().getKey())
                 || key.equals(NyaConfig.INSTANCE.getPushServiceTypeUnifiedWebPushAuthSecret().getKey());
+    }
+
+    private static boolean isCloudExcludedMainConfigKey(String key) {
+        return "fons_size".equals(key) || "iv_font_size".equals(key);
     }
 }

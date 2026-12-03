@@ -194,13 +194,23 @@ public class NekoEmojiSettingsActivity extends BaseNekoSettingsActivity implemen
     }
 
     @Override
-    protected void updateRows() {
+    public int getBaseGuid() {
+        return 17000;
+    }
+
+    @Override
+    public int getDrawable() {
+        return R.drawable.msg_emoji_smiles;
+    }
+
+    @Override
+    public void updateRows() {
         super.updateRows();
 
         updatePacks();
 
         generalRow = addRow();
-        useSystemEmojiRow = addRow("useSystemEmoji");
+        useSystemEmojiRow = addRow("EmojiUseDefault", "useSystemEmoji");
         general2Row = addRow();
 
         useCustomEmojiRow = addRow();
@@ -254,7 +264,7 @@ public class NekoEmojiSettingsActivity extends BaseNekoSettingsActivity implemen
     public void emojiPacksLoaded(String error) {
         if (error != null) {
             if (BulletinFactory.canShowBulletin(this)) {
-                BulletinFactory.of(this).createErrorBulletin(error);
+                BulletinFactory.of(this).createErrorBulletin(error).show();
             }
         } else {
             updateListAnimated();
@@ -445,10 +455,8 @@ public class NekoEmojiSettingsActivity extends BaseNekoSettingsActivity implemen
                 case TYPE_INFO_PRIVACY: {
                     TextInfoPrivacyCell cell = (TextInfoPrivacyCell) holder.itemView;
                     if (position == emojiPack2Row) {
-                        cell.setBackground(Theme.getThemedDrawable(mContext, R.drawable.greydivider_bottom, Theme.key_windowBackgroundGrayShadow));
                         cell.setText(getString(R.string.EmojiSetHint));
                     } else if (position == useSystemEmoji2Row) {
-                        cell.setBackground(Theme.getThemedDrawable(mContext, R.drawable.greydivider, Theme.key_windowBackgroundGrayShadow));
                         cell.setText(getString(R.string.CustomEmojiSetHint));
                     }
                     break;

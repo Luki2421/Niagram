@@ -49,17 +49,32 @@ public class GhostModeActivity extends BaseNekoSettingsActivity {
     private boolean ghostModeMenuExpanded;
 
     @Override
-    protected void updateRows() {
+    public int getBaseGuid() {
+        return 15000;
+    }
+
+    @Override
+    public int getDrawable() {
+        return R.drawable.ayu_ghost;
+    }
+
+    @Override
+    protected String getKey() {
+        return "ghost";
+    }
+
+    @Override
+    public void updateRows() {
         super.updateRows();
 
         ghostEssentialsHeaderRow = addRow();
-        ghostModeToggleRow = addRow();
+        ghostModeToggleRow = addRow("GhostMode");
         if (ghostModeMenuExpanded) {
-            sendReadMessagePacketsRow = addRow();
-            sendReadStoriesPacketsRow = addRow();
-            sendOnlinePacketsRow = addRow();
-            sendUploadProgressRow = addRow();
-            sendOfflinePacketAfterOnlineRow = addRow();
+            sendReadMessagePacketsRow = addRow("DontSendReadMessagePackets");
+            sendReadStoriesPacketsRow = addRow("DontReadStoriesPackets");
+            sendOnlinePacketsRow = addRow("DontSendOnlinePackets");
+            sendUploadProgressRow = addRow("DontSendUploadProgress");
+            sendOfflinePacketAfterOnlineRow = addRow("SendOfflinePacketAfterOnline");
             ghostModeNoticeRow = addRow();
         } else {
             sendReadMessagePacketsRow = -1;
@@ -69,12 +84,12 @@ public class GhostModeActivity extends BaseNekoSettingsActivity {
             sendOfflinePacketAfterOnlineRow = -1;
             ghostModeNoticeRow = -1;
         }
-        markReadAfterSendRow = addRow();
+        markReadAfterSendRow = addRow("MarkReadAfterSend");
         markReadAfterSendNoticeRow = addRow();
-        sendWithoutSoundRow = addRow();
+        sendWithoutSoundRow = addRow("SilentMessageByDefault");
         sendWithoutSoundNoticeRow = addRow();
-        showGhostInDrawerRow = addRow();
-        showGhostModeStatusRow = addRow();
+        showGhostInDrawerRow = addRow("GhostModeInDrawer");
+        showGhostModeStatusRow = addRow("GhostModeStatusIndicator");
     }
 
     @Override
@@ -116,23 +131,23 @@ public class GhostModeActivity extends BaseNekoSettingsActivity {
         } else if (position == sendReadMessagePacketsRow) {
             if (!view.isEnabled()) return;
             NyaConfig.sendReadMessagePackets.toggleConfigBool();
-            ((CheckBoxCell) view).setChecked(NyaConfig.sendReadMessagePackets.Bool(), true);
+            ((CheckBoxCell) view).setChecked(!NyaConfig.sendReadMessagePackets.Bool(), true);
             AyuState.setAllowReadPacket(false, -1);
             updateGhostViews();
         } else if (position == sendReadStoriesPacketsRow) {
             if (!view.isEnabled()) return;
             NyaConfig.sendReadStoriesPackets.toggleConfigBool();
-            ((CheckBoxCell) view).setChecked(NyaConfig.sendReadStoriesPackets.Bool(), true);
+            ((CheckBoxCell) view).setChecked(!NyaConfig.sendReadStoriesPackets.Bool(), true);
             updateGhostViews();
         } else if (position == sendOnlinePacketsRow) {
             if (!view.isEnabled()) return;
             NyaConfig.sendOnlinePackets.toggleConfigBool();
-            ((CheckBoxCell) view).setChecked(NyaConfig.sendOnlinePackets.Bool(), true);
+            ((CheckBoxCell) view).setChecked(!NyaConfig.sendOnlinePackets.Bool(), true);
             updateGhostViews();
         } else if (position == sendUploadProgressRow) {
             if (!view.isEnabled()) return;
             NyaConfig.sendUploadProgress.toggleConfigBool();
-            ((CheckBoxCell) view).setChecked(NyaConfig.sendUploadProgress.Bool(), true);
+            ((CheckBoxCell) view).setChecked(!NyaConfig.sendUploadProgress.Bool(), true);
             updateGhostViews();
         } else if (position == sendOfflinePacketAfterOnlineRow) {
             if (!view.isEnabled()) return;
@@ -242,7 +257,6 @@ public class GhostModeActivity extends BaseNekoSettingsActivity {
         public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position, boolean payload) {
             switch (holder.getItemViewType()) {
                 case TYPE_SHADOW:
-                    holder.itemView.setBackground(Theme.getThemedDrawable(mContext, R.drawable.greydivider, Theme.key_windowBackgroundGrayShadow));
                     break;
                 case TYPE_CHECK:
                     TextCheckCell textCheckCell = (TextCheckCell) holder.itemView;
@@ -265,7 +279,6 @@ public class GhostModeActivity extends BaseNekoSettingsActivity {
                     break;
                 case TYPE_INFO_PRIVACY:
                     TextInfoPrivacyCell cell = (TextInfoPrivacyCell) holder.itemView;
-                    cell.setBackground(Theme.getThemedDrawable(mContext, R.drawable.greydivider, Theme.key_windowBackgroundGrayShadow));
                     if (position == ghostModeNoticeRow) {
                         cell.setText(getString(R.string.GhostModeNotice));
                     } else if (position == markReadAfterSendNoticeRow) {
@@ -282,10 +295,11 @@ public class GhostModeActivity extends BaseNekoSettingsActivity {
                         checkCell.setTextAndCheck(getString(R.string.GhostMode), isActive, true, true);
                         checkCell.setCollapseArrow(String.format(Locale.US, "%d/5", selectedCount), !ghostModeMenuExpanded, () -> {
                             NyaConfig.toggleGhostMode();
-                            String msg = isActive
-                                    ? getString(R.string.GhostModeDisabled)
-                                    : getString(R.string.GhostModeEnabled);
-                            BulletinFactory.of(getLastFragment()).createSuccessBulletin(msg).show();
+                            boolean activeAfter = NyaConfig.isGhostModeActive();
+                            String msg = activeAfter
+                                    ? getString(R.string.GhostModeEnabled)
+                                    : getString(R.string.GhostModeDisabled);
+                            BulletinFactory.of(GhostModeActivity.this).createSuccessBulletin(msg).show();
                             updateGhostViews();
                         });
                     }
