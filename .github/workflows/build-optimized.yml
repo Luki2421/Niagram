@@ -32,6 +32,21 @@ jobs:
         working-directory: TMessagesProj/jni
         run: ./patches/tgcalls.sh
 
+      - name: Tune native code for speed (SM8845)
+        run: bash .github/scripts/tune-native.sh
+
+      - name: Check Telegram API credentials
+        env:
+          TELEGRAM_APP_ID: ${{ secrets.TELEGRAM_APP_ID }}
+          TELEGRAM_APP_HASH: ${{ secrets.TELEGRAM_APP_HASH }}
+        run: |
+          # Since Telegram 13.4.4 Niagram no longer ships API credentials in the source;
+          # without them the app can't log in, so stop before spending time on the build.
+          if [ -z "$TELEGRAM_APP_ID" ] || [ -z "$TELEGRAM_APP_HASH" ]; then
+            echo "::error::Add TELEGRAM_APP_ID and TELEGRAM_APP_HASH repository secrets"
+            exit 1
+          fi
+
       - uses: actions/setup-java@v4
         with:
           distribution: microsoft
@@ -97,6 +112,9 @@ jobs:
           printf '\norg.gradle.jvmargs=-Xmx5G -XX:MaxMetaspaceSize=1536M -XX:+UseParallelGC -Dfile.encoding=UTF-8\n' >> gradle.properties
 
       - name: Build
+        env:
+          TELEGRAM_APP_ID: ${{ secrets.TELEGRAM_APP_ID }}
+          TELEGRAM_APP_HASH: ${{ secrets.TELEGRAM_APP_HASH }}
         run: ./gradlew TMessagesProj:assembleRelease --build-cache --parallel --stacktrace
 
       - name: Show signing certificate

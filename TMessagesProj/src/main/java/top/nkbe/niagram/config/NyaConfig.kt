@@ -1582,11 +1582,13 @@ object NyaConfig {
             ConfigItem.configTypeInt,
             1 // 0: off; 1: release; 2: beta
         )
+    // Luki2421: off by default. Official updates are signed with upstream's key and
+    // can't be installed over this self-built, self-signed APK.
     val checkUpdateOnLaunch =
         addConfig(
             "CheckUpdateOnLaunch",
             ConfigItem.configTypeBool,
-            true
+            false
         )
     val premiumItemEmojiStatus =
         addConfig(
