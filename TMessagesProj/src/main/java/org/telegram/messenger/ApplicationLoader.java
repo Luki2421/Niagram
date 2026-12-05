@@ -34,6 +34,7 @@ import android.os.SystemClock;
 import android.telephony.TelephonyManager;
 import android.util.Log;
 import android.view.ViewGroup;
+import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -62,6 +63,8 @@ import java.util.concurrent.CountDownLatch;
 
 import top.nkbe.niagram.utils.AndroidUtil;
 import top.nkbe.niagram.config.NyaConfig;
+import top.nkbe.niagram.helpers.remote.ApkDownloader;
+import top.nkbe.niagram.helpers.remote.SilentApkInstaller;
 import top.nkbe.niagram.utils.ProxyUtil;
 import com.google.firebase.analytics.FirebaseAnalytics;
 import com.google.firebase.crashlytics.FirebaseCrashlytics;
@@ -295,6 +298,7 @@ public class ApplicationLoader extends Application {
             if (user != null) {
                 MessagesController.getInstance(a).putUser(user, true);
                 SendMessagesHelper.getInstance(a).checkUnsentMessages();
+                FeedReports.resume(a);
             }
         }
 
@@ -318,8 +322,10 @@ public class ApplicationLoader extends Application {
         }
         // HTML widgets: the isolated engine's process up front, after the app's own start, so that a widget's first
         // frame does not wait for it.
-        AndroidUtilities.runOnUIThread(() -> Utilities.globalQueue.postRunnable(
-                () -> org.telegram.utils.twidget.WidgetSandboxSession.prewarmEngine(applicationContext)), 3000);
+        AndroidUtilities.runOnUIThread(() -> Utilities.globalQueue.postRunnable(() -> {
+            org.telegram.utils.twidget.WidgetSandboxSession.prewarmEngine(applicationContext);
+            org.telegram.ui.Dictation.DictationLid.ensureOnStartup(applicationContext);
+        }), 3000);
     }
 
     public ApplicationLoader() {
@@ -481,11 +487,10 @@ public class ApplicationLoader extends Application {
     @Override
     public void onConfigurationChanged(Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
-
+        // The widget engine's isolated process skips the client's start in onCreate, and so does every callback after it.
         if (org.telegram.utils.twidget.WidgetEngineService.isEngineProcess()) {
             return;
         }
-
         try {
             LocaleController.getInstance().onDeviceConfigurationChange(newConfig);
             AndroidUtilities.checkDisplaySize(applicationContext, newConfig);
@@ -760,11 +765,34 @@ public class ApplicationLoader extends Application {
 
     public boolean openApkInstall(Activity activity, File file) {
         try {
-            if (activity == null || file == null || !file.exists()) {
+            if (activity == null || activity.isFinishing() || activity.isDestroyed() || file == null || !file.exists() || !file.isFile()) {
+                return false;
+            }
+            ApkDownloader.VerifyResult verifyResult = ApkDownloader.verifyAndDeleteIfInvalid(ApplicationLoader.applicationContext, file);
+            if (verifyResult != ApkDownloader.VerifyResult.VALID) {
+                if (verifyResult != ApkDownloader.VerifyResult.FILE_MISSING) {
+                    Toast.makeText(ApplicationLoader.applicationContext, LocaleController.getString(R.string.UpdateInstallVerificationFailed), Toast.LENGTH_LONG).show();
+                }
                 return false;
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !ApplicationLoader.applicationContext.getPackageManager().canRequestPackageInstalls()) {
                 AlertsCreator.createApkRestrictedDialog(activity, null).show();
+                return false;
+            }
+            if (SilentApkInstaller.isEligible(ApplicationLoader.applicationContext)
+                    && SilentApkInstaller.installSilently(activity, file)) {
+                return true;
+            }
+            return installApkViaActionView(activity, file);
+        } catch (Exception e) {
+            FileLog.e(e);
+            return false;
+        }
+    }
+
+    public boolean installApkViaActionView(Activity activity, File file) {
+        try {
+            if (activity == null || activity.isFinishing() || activity.isDestroyed() || file == null || !file.exists()) {
                 return false;
             }
             Intent intent = new Intent(Intent.ACTION_VIEW);
@@ -775,11 +803,7 @@ public class ApplicationLoader extends Application {
             } else {
                 intent.setDataAndType(Uri.fromFile(file), "application/vnd.android.package-archive");
             }
-            try {
-                activity.startActivityForResult(intent, 500);
-            } catch (Exception e) {
-                FileLog.e(e);
-            }
+            activity.startActivityForResult(intent, 500);
             return true;
         } catch (Exception e) {
             FileLog.e(e);

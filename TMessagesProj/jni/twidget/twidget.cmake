@@ -72,14 +72,14 @@ function(twidget_target_sources target)
     target_sources("${target}" PRIVATE ${qjs_sources} ${gumbo_sources} ${sandbox_sources} ${litehtml_sources}
         ${core_sources})
     # Dependency include paths belong to these sources, not unrelated client components.
-    set(cxx_options "-std=c++20;-O2;-fexceptions;-frtti;-fno-fast-math;-fvisibility=hidden")
+    set(cxx_options "-std=c++20;-Oz;-ffunction-sections;-fdata-sections;-fexceptions;-frtti;-fno-fast-math;-fvisibility=hidden;-fvisibility-inlines-hidden")
     set_source_files_properties(${qjs_sources} PROPERTIES
         INCLUDE_DIRECTORIES "${qjs}/include;${qjs}/quickjs"
         COMPILE_DEFINITIONS "_GNU_SOURCE;QUICKJS_NG_BUILD"
-        COMPILE_OPTIONS "-std=gnu11;-O2;-fno-strict-aliasing;-fno-fast-math;-fvisibility=hidden")
+        COMPILE_OPTIONS "-std=gnu11;-Oz;-ffunction-sections;-fdata-sections;-fno-strict-aliasing;-fno-fast-math;-fvisibility=hidden;-w")
     set_source_files_properties(${gumbo_sources} PROPERTIES
         INCLUDE_DIRECTORIES "${litehtml}/gumbo-include;${litehtml}/gumbo-include/gumbo;${gumbo}"
-        COMPILE_OPTIONS "-std=gnu99;-O2;-fno-fast-math;-fvisibility=hidden;-w")
+        COMPILE_OPTIONS "-std=gnu99;-Oz;-ffunction-sections;-fdata-sections;-fno-fast-math;-fvisibility=hidden;-w")
     set_source_files_properties(${sandbox_sources} PROPERTIES
         INCLUDE_DIRECTORIES "${qjs}/include;${qjs}/quickjs;${sandbox}/include"
         COMPILE_OPTIONS "${cxx_options}")
@@ -113,6 +113,6 @@ function(twidget_client_sources target)
         "${_TWIDGET_BRIDGE_DIR}/twidget-client.cpp")
     target_include_directories(twidget_client PRIVATE "${sandbox}/include" "${core}")
     set_target_properties(twidget_client PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)
-    target_compile_options(twidget_client PRIVATE -O2 -fexceptions -frtti -fno-fast-math -fvisibility=hidden)
+    target_compile_options(twidget_client PRIVATE -Oz -ffunction-sections -fdata-sections -fexceptions -frtti -fno-fast-math -fvisibility=hidden -fvisibility-inlines-hidden)
     target_sources("${target}" PRIVATE $<TARGET_OBJECTS:twidget_client>)
 endfunction()
